@@ -1,4 +1,4 @@
-#--// NOLI VOID RUSH CONTROL - GUI MELHORADO
+--// NOLI VOID RUSH CONTROL - GUI MELHORADO
 --// LocalScript | Mobile + Tablet + PC
 
 local RunService = game:GetService("RunService")
