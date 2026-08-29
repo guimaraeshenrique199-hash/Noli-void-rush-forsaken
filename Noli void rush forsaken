@@ -1,0 +1,400 @@
+#--// NOLI VOID RUSH CONTROL - GUI MELHORADO
+--// LocalScript | Mobile + Tablet + PC
+
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+--// CONFIGURAÇÕES
+local ORIGINAL_DASH_SPEED = 60
+local DEFAULT_WALK_SPEED = 16
+local IMAGE_ID = "rbxassetid://78739598972980"
+
+--// ESTADO
+local voidRushControl = false
+local isOverrideActive = false
+local overrideConnection = nil
+
+local currentHumanoid = nil
+local currentRootPart = nil
+
+--// REMOVE GUI ANTIGO CASO O SCRIPT SEJA EXECUTADO NOVAMENTE
+local oldGui = PlayerGui:FindFirstChild("ToggleUI")
+if oldGui then
+	oldGui:Destroy()
+end
+
+--// SCREEN GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "ToggleUI"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = false
+screenGui.Parent = PlayerGui
+
+--// GUI PRINCIPAL
+-- Menor para ficar melhor no celular
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 290, 0, 100)
+mainFrame.Position = UDim2.new(0, 12, 0, 12)
+mainFrame.BackgroundColor3 = Color3.fromRGB(72, 35, 125)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 22)
+mainCorner.Parent = mainFrame
+
+--// LED ROXO
+-- O LED fica exatamente no contorno do GUI
+local glowStroke = Instance.new("UIStroke")
+glowStroke.Name = "PurpleLED"
+glowStroke.Color = Color3.fromRGB(205, 95, 255)
+glowStroke.Thickness = 4
+glowStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+glowStroke.Parent = mainFrame
+
+--// GRADIENTE INTERNO
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(88, 42, 150)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(58, 28, 105)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 45, 160))
+})
+gradient.Rotation = 0
+gradient.Parent = mainFrame
+
+--// TÍTULO
+local title = Instance.new("TextLabel")
+title.Name = "Title"
+title.Size = UDim2.new(1, -16, 0, 20)
+title.Position = UDim2.new(0, 8, 0, 3)
+title.BackgroundTransparency = 1
+title.Text = "NOLI VOID RUSH CONTROL"
+title.TextColor3 = Color3.fromRGB(230, 190, 255)
+title.Font = Enum.Font.GothamBold
+title.TextScaled = true
+title.Parent = mainFrame
+
+--// SOMBRA DO BOTÃO
+local buttonShadow = Instance.new("Frame")
+buttonShadow.Name = "ButtonShadow"
+buttonShadow.Size = UDim2.new(0, 145, 0, 50)
+buttonShadow.Position = UDim2.new(0, 10, 0, 39)
+buttonShadow.BackgroundColor3 = Color3.fromRGB(38, 15, 65)
+buttonShadow.BorderSizePixel = 0
+buttonShadow.ZIndex = 1
+buttonShadow.Parent = mainFrame
+
+local shadowCorner = Instance.new("UICorner")
+shadowCorner.CornerRadius = UDim.new(0, 16)
+shadowCorner.Parent = buttonShadow
+
+--// BOTÃO ON / OFF
+local toggleButton = Instance.new("TextButton")
+toggleButton.Name = "VoidRushButton"
+toggleButton.Size = UDim2.new(0, 145, 0, 50)
+toggleButton.Position = UDim2.new(0, 10, 0, 34)
+toggleButton.BackgroundColor3 = Color3.fromRGB(75, 38, 125)
+toggleButton.BorderSizePixel = 0
+toggleButton.Text = "OFF"
+toggleButton.TextColor3 = Color3.fromRGB(245, 245, 245)
+toggleButton.Font = Enum.Font.GothamBlack
+toggleButton.TextScaled = true
+toggleButton.AutoButtonColor = false
+toggleButton.ZIndex = 2
+toggleButton.Parent = mainFrame
+
+local buttonCorner = Instance.new("UICorner")
+buttonCorner.CornerRadius = UDim.new(0, 16)
+buttonCorner.Parent = toggleButton
+
+local buttonStroke = Instance.new("UIStroke")
+buttonStroke.Color = Color3.fromRGB(170, 85, 230)
+buttonStroke.Thickness = 2
+buttonStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+buttonStroke.Parent = toggleButton
+
+--// IMAGEM AO LADO
+local imageFrame = Instance.new("Frame")
+imageFrame.Name = "ImageHolder"
+imageFrame.Size = UDim2.new(0, 112, 0, 50)
+imageFrame.Position = UDim2.new(1, -122, 0, 34)
+imageFrame.BackgroundColor3 = Color3.fromRGB(35, 15, 65)
+imageFrame.BorderSizePixel = 0
+imageFrame.Parent = mainFrame
+
+local imageFrameCorner = Instance.new("UICorner")
+imageFrameCorner.CornerRadius = UDim.new(0, 14)
+imageFrameCorner.Parent = imageFrame
+
+local imageStroke = Instance.new("UIStroke")
+imageStroke.Color = Color3.fromRGB(165, 70, 255)
+imageStroke.Thickness = 2
+imageStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+imageStroke.Parent = imageFrame
+
+local image = Instance.new("ImageLabel")
+image.Name = "VoidRushImage"
+image.Size = UDim2.new(1, -4, 1, -4)
+image.Position = UDim2.new(0, 2, 0, 2)
+image.BackgroundTransparency = 1
+image.Image = IMAGE_ID
+image.ScaleType = Enum.ScaleType.Crop
+image.Parent = imageFrame
+
+local imageCorner = Instance.new("UICorner")
+imageCorner.CornerRadius = UDim.new(0, 12)
+imageCorner.Parent = image
+
+--// STATUS
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "Status"
+statusLabel.Size = UDim2.new(1, -16, 0, 11)
+statusLabel.Position = UDim2.new(0, 8, 1, -13)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "VOID RUSH DESATIVADO"
+statusLabel.TextColor3 = Color3.fromRGB(190, 150, 220)
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.TextScaled = true
+statusLabel.Parent = mainFrame
+
+--// CONFIGURAR PERSONAGEM
+local function setupCharacter(character)
+	currentHumanoid = character:WaitForChild("Humanoid", 10)
+	currentRootPart = character:WaitForChild("HumanoidRootPart", 10)
+end
+
+if LocalPlayer.Character then
+	setupCharacter(LocalPlayer.Character)
+end
+
+LocalPlayer.CharacterAdded:Connect(function(character)
+	if overrideConnection then
+		overrideConnection:Disconnect()
+		overrideConnection = nil
+	end
+
+	isOverrideActive = false
+	currentHumanoid = nil
+	currentRootPart = nil
+
+	setupCharacter(character)
+end)
+
+--// INICIAR OVERRIDE
+local function startOverride()
+	if isOverrideActive then
+		return
+	end
+
+	if not currentHumanoid or not currentRootPart then
+		return
+	end
+
+	isOverrideActive = true
+
+	overrideConnection = RunService.RenderStepped:Connect(function()
+		if not voidRushControl then
+			return
+		end
+
+		local humanoid = currentHumanoid
+		local rootPart = currentRootPart
+
+		if not humanoid or not rootPart then
+			return
+		end
+
+		if humanoid.Health <= 0 then
+			return
+		end
+
+		humanoid.WalkSpeed = ORIGINAL_DASH_SPEED
+		humanoid.AutoRotate = false
+
+		local direction = rootPart.CFrame.LookVector
+		local horizontal = Vector3.new(direction.X, 0, direction.Z)
+
+		if horizontal.Magnitude > 0 then
+			humanoid:Move(horizontal.Unit, false)
+		end
+	end)
+end
+
+--// PARAR OVERRIDE
+local function stopOverride()
+	if not isOverrideActive then
+		return
+	end
+
+	isOverrideActive = false
+
+	if overrideConnection then
+		overrideConnection:Disconnect()
+		overrideConnection = nil
+	end
+
+	local humanoid = currentHumanoid
+
+	if humanoid and humanoid.Health > 0 then
+		humanoid.WalkSpeed = DEFAULT_WALK_SPEED
+		humanoid.AutoRotate = true
+		humanoid:Move(Vector3.new(0, 0, 0), false)
+	end
+end
+
+--// ATUALIZAR GUI
+local function updateGUI()
+	if voidRushControl then
+		toggleButton.Text = "ON"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(120, 55, 200)
+
+		statusLabel.Text = "VOID RUSH ATIVADO"
+		statusLabel.TextColor3 = Color3.fromRGB(225, 175, 255)
+
+		buttonStroke.Color = Color3.fromRGB(235, 145, 255)
+
+		TweenService:Create(
+			glowStroke,
+			TweenInfo.new(0.15),
+			{Thickness = 5}
+		):Play()
+	else
+		toggleButton.Text = "OFF"
+		toggleButton.BackgroundColor3 = Color3.fromRGB(75, 38, 125)
+
+		statusLabel.Text = "VOID RUSH DESATIVADO"
+		statusLabel.TextColor3 = Color3.fromRGB(190, 150, 220)
+
+		buttonStroke.Color = Color3.fromRGB(170, 85, 230)
+
+		TweenService:Create(
+			glowStroke,
+			TweenInfo.new(0.15),
+			{Thickness = 4}
+		):Play()
+
+		stopOverride()
+	end
+end
+
+--// EFEITO DE BOTÃO AFUNDANDO
+local normalPosition = toggleButton.Position
+
+local pressedPosition = UDim2.new(
+	normalPosition.X.Scale,
+	normalPosition.X.Offset,
+	normalPosition.Y.Scale,
+	normalPosition.Y.Offset + 5
+)
+
+toggleButton.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		TweenService:Create(
+			toggleButton,
+			TweenInfo.new(0.08),
+			{Position = pressedPosition}
+		):Play()
+	end
+end)
+
+toggleButton.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		TweenService:Create(
+			toggleButton,
+			TweenInfo.new(0.10),
+			{Position = normalPosition}
+		):Play()
+	end
+end)
+
+--// CLIQUE ON / OFF
+toggleButton.Activated:Connect(function()
+	voidRushControl = not voidRushControl
+	updateGUI()
+end)
+
+--// LOOP DO VOID RUSH
+RunService.RenderStepped:Connect(function()
+	if not voidRushControl then
+		return
+	end
+
+	local humanoid = currentHumanoid
+
+	if not humanoid or humanoid.Health <= 0 then
+		stopOverride()
+		return
+	end
+
+	local character = humanoid.Parent
+
+	if not character then
+		stopOverride()
+		return
+	end
+
+	local voidRushState = character:GetAttribute("VoidRushState")
+
+	if voidRushState == "Dashing" then
+		startOverride()
+	else
+		stopOverride()
+	end
+end)
+
+--// SISTEMA DE ARRASTAR - MOBILE + PC
+local dragging = false
+local dragStart = nil
+local startPosition = nil
+local dragInput = nil
+
+mainFrame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = true
+		dragStart = input.Position
+		startPosition = mainFrame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+mainFrame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging and dragStart and startPosition then
+		local delta = input.Position - dragStart
+
+		mainFrame.Position = UDim2.new(
+			startPosition.X.Scale,
+			startPosition.X.Offset + delta.X,
+			startPosition.Y.Scale,
+			startPosition.Y.Offset + delta.Y
+		)
+	end
+end)
+
+--// VISUAL INICIAL
+updateGUI()
